@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Khu Vườn Phát Sáng 3D – Three.js &amp; D3.js</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-soft: #f1f5f9;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --primary: #0f766e;
+      --primary-light: #ccfbf1;
+      --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06), 0 4px 10px -4px rgba(15, 23, 42, 0.04);
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .badge {
+      display: inline-block;
+      background: var(--primary-light);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      font-size: clamp(22px, 4vw, 30px);
+      margin: 0 0 6px;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 820px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Khung 3D Three.js */
+    .stage-wrapper {
+      position: relative;
+      width: 100%;
+      height: 390px;
+      background: radial-gradient(circle at 50% 35%, #ffffff 0%, #e2f5f2 55%, #dbeafe 100%);
+      overflow: hidden;
+    }
+
+    @media (max-width: 600px) {
+      .stage-wrapper {
+        height: 320px;
+      }
+    }
+
+    #garden-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #garden-canvas:active {
+      cursor: grabbing;
+    }
+
+    .webgl-fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      background: #f8fafc;
+      color: var(--text);
+    }
+
+    .controls-bar {
+      display: flex;
+      gap: 8px;
+      padding: 12px 16px;
+      background: var(--surface-soft);
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button:hover {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+    }
+
+    button.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    /* Khung biểu đồ D3.js */
+    .chart-body {
+      padding: 16px;
+    }
+
+    #d3-chart {
+      width: 100%;
+      height: 270px;
+    }
+
+    .legend {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .legend-item:active {
+      transform: scale(0.98);
+    }
+
+    .legend-item.selected {
+      border-color: var(--primary);
+      background: #f0fdfa;
+      font-weight: 600;
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .info-panel {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      font-size: 13px;
+    }
+
+    .info-panel strong {
+      color: var(--primary);
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 18px;
+      font-size: 12.5px;
+      color: var(--muted);
+      padding-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badge">Chủ đề 27 · Dữ liệu minh họa</div>
+      <h1>Khu Vườn Phát Sáng 3D</h1>
+      <p class="subtitle">Mô phỏng sinh thái ánh sáng bằng Three.js &amp; phân tích năng lượng bằng D3.js (nền sáng, hỗ trợ cảm ứng di động)</p>
+    </header>
+
+    <main class="layout">
+      <!-- Khung 3D Three.js -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Không gian 3D (Three.js)</h2>
+          <span class="hint">Chạm &amp; kéo để xoay vườn</span>
+        </div>
+        <div class="stage-wrapper">
+          <canvas id="garden-canvas"></canvas>
+          <div id="webgl-fallback" class="webgl-fallback">
+            <strong>Thiết bị không hỗ trợ WebGL hoặc mất ngữ cảnh đồ họa.</strong>
+            <p style="font-size:13px; color:#475569;">Bạn vẫn có thể xem và tương tác với biểu đồ D3.js bên cạnh.</p>
+          </div>
+        </div>
+        <div class="controls-bar">
+          <div class="btn-group">
+            <button id="btn-bloom" class="active">Chế độ: Bình minh</button>
+            <button id="btn-pulse">Kích hoạt sóng sáng</button>
+          </div>
+          <span class="hint">Tự viết xoay bằng Pointer Events</span>
+        </div>
+      </section>
+
+      <!-- Khung D3.js -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Chỉ số phát sáng (D3.js)</h2>
+          <span class="hint">Chạm cột/chú giải để soi cây 3D</span>
+        </div>
+        <div class="chart-body">
+          <div id="d3-chart"></div>
+          <div id="d3-legend" class="legend"></div>
+          <div id="info-panel" class="info-panel">
+            Đang hiển thị: <strong>Toàn khu vườn</strong>. Chạm vào bất kỳ loài hoa nào trên biểu đồ hoặc chú giải để làm nổi bật cụm hoa tương ứng trong không gian 3D.
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      Lưu ý: Toàn bộ chỉ số cường độ ánh sáng (Lumen) và độ ẩm là <strong>dữ liệu minh họa</strong> phục vụ bài tập Buổi 8 - Vibe Coding.
+    </footer>
+  </div>
+
+  <!-- Đúng 2 thẻ script ghim phiên bản theo yêu cầu đề bài -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+
+  <script>
+    // 1. DỮ LIỆU MINH HỌA (6 cụm hoa tinh thể trong khu vườn)
+    const gardenData = [
+      { id: 0, name: "Lan Thủy Tinh", energy: 86, moisture: 72, color: "#0ea5e9", angle: 0 },
+      { id: 1, name: "Sen Ngọc Bích", energy: 94, moisture: 88, color: "#10b981", angle: Math.PI / 3 },
+      { id: 2, name: "Cúc Hổ Phách", energy: 68, moisture: 55, color: "#f59e0b", angle: (2 * Math.PI) / 3 },
+      { id: 3, name: "Tulip San Hô", energy: 79, moisture: 64, color: "#f43f5e", angle: Math.PI },
+      { id: 4, name: "Oải Hương Số", energy: 83, moisture: 60, color: "#8b5cf6", angle: (4 * Math.PI) / 3 },
+      { id: 5, name: "Dương Xỉ Bạc", energy: 61, moisture: 79, color: "#06b6d4", angle: (5 * Math.PI) / 3 }
+    ];
+
+    let selectedId = null;
+    let bloomMode = "dawn"; // "dawn" | "noon"
+    let waveTimer = 0;
+
+    // 2. DỰNG CẢNH 3D BẰNG THREE.JS (Không OrbitControls, tự viết Pointer Events)
+    const canvas = document.getElementById("garden-canvas");
+    const fallbackEl = document.getElementById("webgl-fallback");
+    let renderer, scene, camera, gardenGroup, flowerMeshes = [], particles;
+    let isDragging = false, prevX = 0, prevY = 0;
+    let targetRotY = 0.4, targetRotX = 0.35;
+    let currentRotY = 0.4, currentRotX = 0.35;
+
+    function initThree() {
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        resizeThree();
+      } catch (e) {
+        canvas.style.display = "none";
+        fallbackEl.style.display = "flex";
+        return false;
+      }
+
+      // Xử lý mất ngữ cảnh WebGL thân thiện
+      canvas.addEventListener("webglcontextlost", (e) => {
+        e.preventDefault();
+        fallbackEl.style.display = "flex";
+      }, false);
+      canvas.addEventListener("webglcontextrestored", () => {
+        fallbackEl.style.display = "none";
+      }, false);
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(45, canvas.clientWidth / Math.max(canvas.clientHeight, 1), 0.1, 100);
+      camera.position.set(0, 4.2, 8.8);
+      camera.lookAt(0, 0.5, 0);
+
+      // Ánh sáng dịu nhẹ cho nền sáng
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
+      scene.add(ambientLight);
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+      dirLight.position.set(5, 10, 6);
+      scene.add(dirLight);
+
+      gardenGroup = new THREE.Group();
+      scene.add(gardenGroup);
+
+      // Đảo đất nổi tối giản
+      const baseGeo = new THREE.CylinderGeometry(3.5, 3.1, 0.55, 36);
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 });
+      const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+      baseMesh.position.y = -0.35;
+      gardenGroup.add(baseMesh);
+
+      const grassGeo = new THREE.CylinderGeometry(3.38, 3.4, 0.12, 36);
+      const grassMat = new THREE.MeshStandardMaterial({ color: 0xd1fae5, roughness: 0.7 });
+      const grassMesh = new THREE.Mesh(grassGeo, grassMat);
+      grassMesh.position.y = -0.02;
+      gardenGroup.add(grassMesh);
+
+      // Lõi tinh thể trung tâm
+      const coreGeo = new THREE.OctahedronGeometry(0.62, 0);
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: 0x0f766e,
+        emissive: 0x14b8a6,
+        emissiveIntensity: 0.35,
+        roughness: 0.2,
+        metalness: 0.1
+      });
+      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      coreMesh.position.y = 1.15;
+      gardenGroup.add(coreMesh);
+
+      // Dựng 6 cụm hoa phát sáng từ dữ liệu
+      gardenData.forEach((item) => {
+        const radius = 2.15;
+        const x = Math.cos(item.angle) * radius;
+        const z = Math.sin(item.angle) * radius;
+        const stemHeight = 0.6 + (item.energy / 100) * 1.45;
+
+        const group = new THREE.Group();
+        group.position.set(x, 0, z);
+
+        // Thân cây
+        const stemGeo = new THREE.CylinderGeometry(0.06, 0.09, stemHeight, 10);
+        const stemMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
+        const stem = new THREE.Mesh(stemGeo, stemMat);
+        stem.position.y = stemHeight / 2;
+        group.add(stem);
+
+        // Bông hoa tinh thể (Icosahedron)
+        const headGeo = new THREE.IcosahedronGeometry(0.42, 0);
+        const headMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(item.color),
+          emissive: new THREE.Color(item.color),
+          emissiveIntensity: 0.25,
+          roughness: 0.15,
+          metalness: 0.1
+        });
+        const head = new THREE.Mesh(headGeo, headMat);
+        head.position.y = stemHeight + 0.18;
+        group.add(head);
+
+        // Vòng sáng dưới gốc
+        const ringGeo = new THREE.RingGeometry(0.28, 0.44, 24);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: new THREE.Color(item.color),
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.45
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.06;
+        group.add(ring);
+
+        gardenGroup.add(group);
+        flowerMeshes.push({ id: item.id, group, head, ring, baseHeight: stemHeight + 0.18, headMat });
+      });
+
+      // Hạt phấn sáng bay lơ lửng
+      const pCount = 80;
+      const pPos = new Float32Array(pCount * 3);
+      for (let i = 0; i < pCount; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * 3.1;
+        pPos[i * 3] = Math.cos(a) * r;
+        pPos[i * 3 + 1] = 0.3 + Math.random() * 2.6;
+        pPos[i * 3 + 2] = Math.sin(a) * r;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+      const pMat = new THREE.PointsMaterial({ color: 0x0f766e, size: 0.08, transparent: true, opacity: 0.55 });
+      particles = new THREE.Points(pGeo, pMat);
+      gardenGroup.add(particles);
+
+      // Tự viết Pointer Events (chạm/kéo mượt trên điện thoại)
+      canvas.addEventListener("pointerdown", (e) => {
+        isDragging = true;
+        prevX = e.clientX;
+        prevY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevX;
+        const dy = e.clientY - prevY;
+        prevX = e.clientX;
+        prevY = e.clientY;
+        targetRotY += dx * 0.01;
+        targetRotX = Math.max(0.12, Math.min(0.95, targetRotX + dy * 0.008));
+      });
+      const endDrag = () => { isDragging = false; };
+      canvas.addEventListener("pointerup", endDrag);
+      canvas.addEventListener("pointercancel", endDrag);
+
+      window.addEventListener("resize", resizeThree);
+      animate(0);
+      return true;
+    }
+
+    function resizeThree() {
+      if (!renderer || !canvas.parentElement) return;
+      const w = canvas.parentElement.clientWidth;
+      const h = canvas.parentElement.clientHeight;
+      renderer.setSize(w, h, false);
+      if (camera) {
+        camera.aspect = w / Math.max(h, 1);
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    function animate(time) {
+      requestAnimationFrame(animate);
+      if (!renderer || !scene || !camera) return;
+
+      const t = time * 0.001;
+      if (!isDragging && selectedId === null) {
+        targetRotY += 0.0022;
+      }
+
+      currentRotY += (targetRotY - currentRotY) * 0.08;
+      currentRotX += (targetRotX - currentRotX) * 0.08;
+      gardenGroup.rotation.y = currentRotY;
+      gardenGroup.rotation.x = currentRotX - 0.25;
+
+      // Hiệu ứng hoa thở sáng & sóng ánh sáng
+      const boost = waveTimer > 0 ? 0.9 : 0;
+      if (waveTimer > 0) waveTimer -= 0.016;
+
+      flowerMeshes.forEach((f, idx) => {
+        const isSel = selectedId === f.id;
+        const isDim = selectedId !== null && !isSel;
+        const bob = Math.sin(t * 2 + idx * 1.1) * 0.08;
+        f.head.position.y = f.baseHeight + bob;
+        f.head.rotation.y = t * 0.8 + idx;
+        f.head.scale.setScalar(isSel ? 1.32 : (isDim ? 0.85 : 1 + Math.sin(t * 3 + idx) * 0.05));
+        f.headMat.emissiveIntensity = isSel ? 0.85 : (bloomMode === "noon" ? 0.55 + boost : 0.25 + boost);
+        f.ring.material.opacity = isSel ? 0.95 : (isDim ? 0.15 : 0.45);
+      });
+
+      particles.rotation.y = -t * 0.18;
+      renderer.render(scene, camera);
+    }
+
+    // 3. VẼ BIỂU ĐỒ D3.JS (Co theo màn hình hẹp, tương tác chạm thay mouseover)
+    function renderD3() {
+      const container = document.getElementById("d3-chart");
+      container.innerHTML = "";
+      const width = container.clientWidth || 320;
+      const height = 270;
+      const margin = { top: 20, right: 18, bottom: 42, left: 42 };
+
+      const svg = d3.select("#d3-chart")
+        .append("svg")
+        .attr("viewBox", `0 0 ${width} ${height}`)
+        .attr("width", "100%")
+        .attr("height", height);
+
+      const x = d3.scaleBand()
+        .domain(gardenData.map(d => d.name.split(" ")[0]))
+        .range([margin.left, width - margin.right])
+        .padding(0.28);
+
+      const y = d3.scaleLinear()
+        .domain([0, 100])
+        .nice()
+        .range([height - margin.bottom, margin.top]);
+
+      // Trục Y
+      svg.append("g")
+        .attr("transform", `translate(${margin.left},0)`)
+        .call(d3.axisLeft(y).ticks(5))
+        .selectAll("text")
+        .style("font-size", "11px")
+        .style("fill", "#475569");
+
+      // Trục X
+      svg.append("g")
+        .attr("transform", `translate(0,${height - margin.bottom})`)
+        .call(d3.axisBottom(x))
+        .selectAll("text")
+        .style("font-size", "11px")
+        .style("fill", "#0f172a");
+
+      // Cột dữ liệu tương tác chạm (click)
+      svg.selectAll(".bar")
+        .data(gardenData)
+        .enter()
+        .append("rect")
+        .attr("class", "bar")
+        .attr("x", d => x(d.name.split(" ")[0]))
+        .attr("y", d => y(d.energy))
+        .attr("width", x.bandwidth())
+        .attr("height", d => y(0) - y(d.energy))
+        .attr("rx", 8)
+        .attr("fill", d => d.color)
+        .attr("opacity", d => (selectedId === null || selectedId === d.id) ? 1 : 0.32)
+        .style("cursor", "pointer")
+        .on("click", (_, d) => toggleSelect(d.id));
+
+      // Nhãn số trên đỉnh cột
+      svg.selectAll(".label")
+        .data(gardenData)
+        .enter()
+        .append("text")
+        .attr("x", d => x(d.name.split(" ")[0]) + x.bandwidth() / 2)
+        .attr("y", d => y(d.energy) - 6)
+        .attr("text-anchor", "middle")
+        .style("font-size", "11px")
+        .style("font-weight", "700")
+        .style("fill", "#0f172a")
+        .text(d => d.energy);
+
+      // Chú giải tương tác chạm
+      const legendEl = document.getElementById("d3-legend");
+      legendEl.innerHTML = "";
+      gardenData.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "legend-item" + (selectedId === item.id ? " selected" : "");
+        div.innerHTML = `<span class="dot" style="background:${item.color}"></span><span>${item.name} (${item.energy} lm)</span>`;
+        div.addEventListener("click", () => toggleSelect(item.id));
+        legendEl.appendChild(div);
+      });
+    }
+
+    function toggleSelect(id) {
+      selectedId = (selectedId === id) ? null : id;
+      const infoEl = document.getElementById("info-panel");
+      if (selectedId === null) {
+        infoEl.innerHTML = `Đang hiển thị: <strong>Toàn khu vườn</strong>. Chạm vào bất kỳ loài hoa nào trên biểu đồ hoặc chú giải để làm nổi bật cụm hoa tương ứng trong không gian 3D.`;
+      } else {
+        const item = gardenData.find(d => d.id === selectedId);
+        targetRotY = -item.angle + Math.PI / 2;
+        infoEl.innerHTML = `<strong>${item.name}</strong> · Cường độ phát sáng: <strong>${item.energy} lm</strong> · Độ ẩm nền: <strong>${item.moisture}%</strong> (Chạm lại để xem toàn bộ vườn).`;
+      }
+      renderD3();
+    }
+
+    // Nút điều khiển
+    document.getElementById("btn-bloom").addEventListener("click", (e) => {
+      bloomMode = bloomMode === "dawn" ? "noon" : "dawn";
+      e.target.textContent = bloomMode === "dawn" ? "Chế độ: Bình minh" : "Chế độ: Rực rỡ";
+    });
+    document.getElementById("btn-pulse").addEventListener("click", () => {
+      waveTimer = 1.6;
+    });
+
+    // Khởi chạy
+    initThree();
+    renderD3();
+    window.addEventListener("resize", renderD3);
+  </script>
+</body>
+</html>
